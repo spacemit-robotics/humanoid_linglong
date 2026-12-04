@@ -1,0 +1,12 @@
+title: 灵龙迎宾展台
+steps:
+  - id: welcome
+    label: 欢迎来宾
+    action: wave_under_head
+    aliases: [欢迎来宾, 打个招呼]
+    text: 大家好，欢迎来到灵龙展台。
+  - id: goodbye
+    label: 向来宾致谢
+    action: right_hand_on_heart
+    aliases: [向来宾致谢, 谢谢大家]
+    text: 感谢参观。

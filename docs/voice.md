@@ -67,10 +67,38 @@ run_linglong_voice.sh autostart-off
 
 安装后的模板位于 `share/humanoid_linglong/`；启动时生成
 `output/linglong_voice/run/mcp.json`，二维码在同目录 `console_qr.png`。
-二维码只含公开语音配对凭据，手动控制仍需网页管理员验证。
+固定二维码只含可换取当前模式公开令牌的别名，手动控制仍需网页管理员验证。
 
 语音日志在 `output/linglong_voice/logs/voice.log` 和 `chat.log`，重启后追加；
 启动时分别超过 5 MiB / 20 MiB 才轮换一份 `.1`，不是运行中的硬容量上限。
 控制、driver 和 CSV 日志仍由机型 YAML 的 `logging.directory` 管理。
 使用独立 `STAGING_PREFIX` / `PREFIX` 时，语音运行目录随该 prefix 放在其上一级目录，
 避免与主 SDK 输出混用。
+
+## 一个展台二维码切换 FULL / STATIC
+
+先在同一安装目录运行 `run_linglong_voice.sh qr`，把生成的 PNG 打印贴在展台。固定 HTTPS 入口使用独立的配对密钥；FULL、STATIC 的 HMI 各自管理本模式的凭据，共用活动连接文件。切换运控服务后可使用原二维码；重新登录管理员、接管后才能操作。没有活动 HMI 时不会发放令牌。HMI 自己导出的 HTTP 二维码与这个固定 HTTPS 码不同。
+
+密钥与摘要在 `~/.config/linglong_voice/pairing/`（目录 0700，文件 0600）。不要把它们、PNG 或证书私钥放进仓库。需作废展台码时停用转播和语音服务、删除该目录内的 qr.key 和 qr.sha256、重新运行 qr、更换现场贴纸。要撤回已换出的公开令牌，还须停对应 HMI，轮换各模式的公开 credential 后重启。
+
+仅用网页或论坛音轨时，可用安装目录 `share/humanoid_linglong/linglong-web.service.in`：把 `@WEB_SERVER@` 换成 common 安装的 `share/humanoid_common/operator_web/voice/ptt_server.py` 绝对路径，`@LAN_HOST@` 换成证书域名，保存到 `~/.config/systemd/user/linglong-web.service`。执行 `systemctl --user daemon-reload` 和 `systemctl --user enable --now linglong-web.service`。它与 linglong-voice 共用 8443/8442，同一时间只运行一个。无引擎模式不启动对话；HTTPS/WSS 页面独立于引擎和 HMI 的启停。
+
+| 用途 | 语音启动脚本的环境变量 | 无引擎服务的附加参数 / 依赖 |
+|---|---|---|
+| STATIC 本地讲解 | `LINGLONG_BOOTH_NARRATION=1` | 仅语音服务；须确认安装的 ptt_chat 支持 speak |
+| STATIC 按住录音、只转写 | `LINGLONG_BOOTH_ASR=/绝对路径/asr_file_demo` | 仅语音服务；需要本机 ASR 模型和 CPU provider |
+| FULL 论坛音轨 | `LINGLONG_FORUM_PROGRAM=/机型源码绝对路径/resources/forum/program.json` | `--forum-program <同一文件>`；python3-websocket、pw-play |
+| FULL 默认输出、系统音量 | `LINGLONG_FULL_AUDIO=1` | `--full-audio`；pw-dump、wpctl，须以 PipeWire 会话用户运行 |
+| 云端朗读 | `LINGLONG_CLOUD_TTS=1` | `--cloud-tts`；服务器环境变量 DEEPSEEK_API_KEY、pw-play |
+
+`LINGLONG_BOOTH_ASR` 只填本机可执行文件 `asr_file_demo` 的绝对路径，不附带参数，也不填模型目录。用运行语音服务的账号执行 `test -f "$LINGLONG_BOOTH_ASR" && test -x "$LINGLONG_BOOTH_ASR"` 检查路径和执行权限。再用一段 16 kHz、单声道、16 位 PCM WAV 试跑：
+
+```bash
+"$LINGLONG_BOOTH_ASR" sample.wav --provider cpu
+```
+
+确认标准输出有一行 `文本: 介绍 K3`（内容随录音变化）。服务按同样的方式调用程序，未设置此变量时不启用录音口令。
+
+以上功能默认不启用；选择云端后，STATIC 已确认步骤的讲解词、FULL 管理员手动提交的朗读文字会发送给 K3 所用的 DeepSeek TTS 服务，可能按账户计费。云端优先于本地讲解；不上传原始展台录音，不因失败自动重试或改发其他供应商。合成限时 60 秒、播放限时 180 秒。网页的「仅重试讲解」重读当前已确认的步骤，不重推动作。音量范围 0–100%；更换系统默认输出不会重路由明确绑定 ALSA 声卡的已有语音进程。用服务自己的环境文件提供云密钥，勿写入命令行或机型文件。
+
+两仓安装后在 LingLong 仓库执行 `LINGLONG_PAIR_TEST_PREFIX="$PREFIX" python3 tests/test_console_switch.py` 可在本机复核固定扫码、两次模式切换、旧令牌拒绝及论坛观察者连接。需要 openssl、qrencode、Python 的 yaml 和 websocket-client，不启动 driver/control。

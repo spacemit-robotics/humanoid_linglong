@@ -1,0 +1,18 @@
+# 复制成本展台的文件；步骤数量和顺序由现场流程决定。参见 docs/booths.md。
+title: 互动体验展台
+steps:
+  - id: opening
+    label: 开场致意
+    action: right_hand_on_heart
+    aliases: [开场致意, 开始介绍]
+    text: 欢迎参加互动体验。
+  - id: invitation
+    label: 邀请互动
+    action: wave_under_head
+    aliases: [邀请互动]
+    text: 请跟随工作人员的指引。
+  - id: closing
+    label: 结束致意
+    action: right_hand_on_heart
+    aliases: [结束致意]
+    text: 感谢参与，祝您参观愉快。

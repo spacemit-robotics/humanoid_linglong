@@ -54,6 +54,8 @@ driver:
   backend: whole_body
 
 operator_service:
+  full_audio: true
+  pairing_profile: full
   bind_address: "127.0.0.1"
   port: 8765
   lease_ms: 1000
@@ -1032,7 +1034,9 @@ rl_policy:
           type: supermimic
           encoder:
             model_path: "policy/supermimic/encoder.onnx"
-          # Ten identical upright goals; no additional reference-motion resource.
+          catalog: forum_actions
+          anchor_body_index: 0
+          # Keep neutral standby until an operator requests a listed action.
           reference_height: 0.9634
         command:
           init: [0.0, 0.0, 0.0]
@@ -1052,3 +1056,30 @@ transport:
     prefix: "linglong"
     capacity: 4
     slot_size: 4096
+
+forum_actions:
+  default_action: standby
+  motion_fps: 50
+  playback_speed: 1
+  action_names:
+  - standby
+  - forum_heart_welcome
+  - forum_introduction
+  - forum_guidance_retracted
+  actions:
+    standby:
+      file: resources/forum/standby.npz
+      display_name: 论坛待命
+      loop: true
+    forum_heart_welcome:
+      file: resources/forum/forum_heart_welcome.npz
+      display_name: 主动迎宾
+      loop: false
+    forum_introduction:
+      file: resources/forum/forum_introduction.npz
+      display_name: 论坛介绍
+      loop: false
+    forum_guidance_retracted:
+      file: resources/forum/forum_guidance_retracted.npz
+      display_name: 论坛引导
+      loop: false
