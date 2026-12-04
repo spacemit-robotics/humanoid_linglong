@@ -1,0 +1,16 @@
+# 用户级 HTTPS 网页转播；与语音服务共用固定扫码端口，二者择一运行。
+# @WEB_SERVER@ 指向 humanoid_common 的 voice/ptt_server.py，@LAN_HOST@ 为证书域名。
+[Unit]
+Description=LingLong HTTPS web relay
+Conflicts=linglong-voice.service
+After=linglong-voice.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 "@WEB_SERVER@" --pairing-digest %E/linglong_voice/pairing/qr.sha256 --console-only --console 127.0.0.1:8765 --operator-connection %S/humanoid-operator/linglong/connection.json --listen [::]:8443 --tls-cert %E/linglong_voice/tls/fullchain.pem --tls-key %E/linglong_voice/tls/key.pem --redirect-listen [::]:8442 --redirect-to https://@LAN_HOST@:8443/
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+
+[Install]
+WantedBy=default.target

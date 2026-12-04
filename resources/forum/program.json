@@ -1,0 +1,28 @@
+{
+  "title": "论坛轮播",
+  "policy": "supermimic",
+  "interval_s": 5,
+  "steps": [
+    {
+      "action": "forum_heart_welcome",
+      "label": "主动迎宾",
+      "file": "forum_greeting.wav",
+      "sha256": "41953d15cb2d32ec1854485b956bc11380ef4421b5bccddd18960e7356d38687",
+      "delay_s": 2
+    },
+    {
+      "action": "forum_introduction",
+      "label": "论坛介绍",
+      "file": "forum_introduction.wav",
+      "sha256": "0316031483d25fc762b61cd41279a148fbc8b8cc4f67cab12a9deec5269c56eb",
+      "delay_s": 0
+    },
+    {
+      "action": "forum_guidance_retracted",
+      "label": "论坛引导",
+      "file": "forum_guidance.wav",
+      "sha256": "ea8cea2650c25358593651d22cbfa0a620753304615ee5942d0ce1d8b141a5c4",
+      "delay_s": 0
+    }
+  ]
+}

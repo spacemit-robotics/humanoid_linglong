@@ -3,6 +3,7 @@ project(humanoid_linglong)
 
 install(PROGRAMS
     scripts/run_linglong.sh
+    scripts/linglong_pairing_qr.py
     scripts/run_linglong_voice.sh
     scripts/configure_can_linglong.sh
     scripts/install_linglong_service.py
@@ -16,5 +17,5 @@ install(PROGRAMS
 )
 
 install(FILES services/linglong.service.in DESTINATION share/humanoid_linglong)
-install(FILES config/linglong_voice.json.in services/linglong-voice.service.in
+install(FILES config/linglong_voice.json.in services/linglong-voice.service.in services/linglong-web.service.in
     DESTINATION share/humanoid_linglong)

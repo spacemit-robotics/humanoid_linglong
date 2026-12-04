@@ -1,0 +1,64 @@
+robot_base:
+  joint_names:
+  - left_shoulder_pitch_joint
+  - left_shoulder_roll_joint
+  - left_shoulder_yaw_joint
+  - left_elbow_joint
+  - left_wrist_roll_joint
+  - left_wrist_pitch_joint
+  - left_wrist_yaw_joint
+  - right_shoulder_pitch_joint
+  - right_shoulder_roll_joint
+  - right_shoulder_yaw_joint
+  - right_elbow_joint
+  - right_wrist_roll_joint
+  - right_wrist_pitch_joint
+  - right_wrist_yaw_joint
+  robot_dir: ../..
+k3_actions:
+  action_names:
+  - wave_under_head
+  - chest_open_close
+  - point_left
+  - point_right
+  - point_both_tables
+  motion_fps: 50
+  playback_speed: 1.0
+  hold_last_frame: false
+  blend_in_duration: 0.25
+  blend_out_duration: 0.25
+  actions:
+    wave_under_head:
+      file: policy/stand_mjlab/interactions/wave_under_head.npz
+      joint_indices: &id001
+      - 0
+      - 1
+      - 2
+      - 3
+      - 4
+      - 5
+      - 6
+      - 7
+      - 8
+      - 9
+      - 10
+      - 11
+      - 12
+      - 13
+      display_name: 胸前挥手
+    chest_open_close:
+      file: resources/static_booth/chest_open_close.npz
+      joint_indices: *id001
+      display_name: 胸前开合讲解
+    point_left:
+      file: resources/static_booth/point_left.npz
+      joint_indices: *id001
+      display_name: 指引左侧
+    point_right:
+      file: resources/static_booth/point_right.npz
+      joint_indices: *id001
+      display_name: 指引右侧
+    point_both_tables:
+      file: resources/static_booth/point_both_tables.npz
+      joint_indices: *id001
+      display_name: 指引两侧

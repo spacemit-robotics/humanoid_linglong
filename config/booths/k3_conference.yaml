@@ -1,0 +1,44 @@
+title: K3 大会展台
+steps:
+- id: greeting
+  label: 向大家打个招呼
+  action: wave_under_head
+  aliases:
+  - 向大家打个招呼
+  - 打个招呼
+  - 向大家打招呼
+  text: 大家好，欢迎来到2026 RISC-V 产业发展大会！我是搭载进迭时空AI CPU K3的灵龙机器人。
+- id: company
+  label: 介绍一下进迭时空
+  action: chest_open_close
+  aliases:
+  - 介绍一下进迭时空
+  - 介绍进迭时空
+  - 介绍一下公司
+  text: 进迭时空是一家专注于 RISC-V 架构 AI CPU 的创新企业，致力于构建从处理器 IP、芯片、软件到智能计算应用的全栈技术生态。我们的产品和技术覆盖终端智能计算、边缘 AI 及云端计算，并持续推动
+    RISC-V 在人工智能和具身智能领域的应用。
+- id: k3
+  label: 介绍一下 K3
+  action: point_left
+  aliases:
+  - 介绍一下 K3
+  - 介绍K3
+  - 介绍一下K三
+  text: 全球首颗RVA23的量产芯片，采用RISC-V同构融合计算技术，集成进迭时空8个高性能计算大核X100及8个超宽并行计算AI核A100，可提供130KDMIPS通用算力及60TOPS通用AI算力，可流畅运行300亿参数模型。
+- id: v100
+  label: 介绍一下 V100
+  action: point_right
+  aliases:
+  - 介绍一下 V100
+  - 介绍V100
+  - 介绍一下V一百
+  text: 进迭时空 V100 是全球首款满足服务器全规格、符合 RISC-V Server SoC 规范的 RISC-V 高性能服务器级 CPU，具备 46 核心（40个自研 X100核+ 6个香山昆明湖核），X100
+    主频最高 2.4GHz，具备完整硬件虚拟化与RAS，面向智算、存储与通用计算场景。
+- id: activity
+  label: 介绍一下展台活动
+  action: point_both_tables
+  aliases:
+  - 介绍一下展台活动
+  - 介绍展台活动
+  - 讲解展台活动
+  text: 请扫描二维码，关注进迭时空公众号，免费领取礼品

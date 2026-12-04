@@ -63,13 +63,11 @@ stop_group() {
 
 url() { cat "${url_file}" 2>/dev/null || echo "https://${lan_host}:8443/"; }
 
-# 打印出来贴在机器人上：扫码直接进控制台的 HTTPS 版（有语音）。令牌和灵龙原来的二维码是同一个，重新配对后要重印。
+# 固定入口只授予当前模式的公开访问；切换模式无须重印。
 qr() {
   local out="${run}/console_qr.png"
-  [[ -f "${connection}" ]] || { echo "找不到操作服务连接文件 ${connection}，linglong 服务没在运行？" >&2; exit 1; }
   mkdir -p "${run}"
-  (umask 077 && python3 -c 'import json, sys; c = json.load(open(sys.argv[1])); print(sys.argv[2] + "#token=" + c.get("public_token", c["token"]), end="")' \
-    "${connection}" "https://${lan_host}:8443/" | qrencode -s 12 -m 2 -o "${out}")
+  python3 "${staging}/bin/linglong_pairing_qr.py" "${config}/linglong_voice/pairing" "https://${lan_host}:8443/" "${out}"
   echo "${out}（语音访问二维码；手动控制仍需管理员登录）"
 }
 
@@ -173,7 +171,13 @@ EOF
   local console
   console="$(python3 -c 'import json, sys, urllib.parse as u; e = u.urlsplit(json.load(open(sys.argv[1]))["endpoint"]); print(f"{e.hostname}:{e.port}")' "${connection}")"
   # 空闲 5 分钟清空对话记忆：展会上换了一拨人，不接着上一拨的话题聊
-  server=(python3 "${voice_web}"
+  local -a features=(--pairing-digest "${config}/linglong_voice/pairing/qr.sha256")
+  [[ "${LINGLONG_BOOTH_NARRATION:-0}" == 1 ]] && features+=(--booth-narration)
+  [[ -z "${LINGLONG_BOOTH_ASR:-}" ]] || features+=(--booth-asr "${LINGLONG_BOOTH_ASR}")
+  [[ "${LINGLONG_FULL_AUDIO:-0}" == 1 ]] && features+=(--full-audio)
+  [[ "${LINGLONG_CLOUD_TTS:-0}" == 1 ]] && features+=(--cloud-tts)
+  [[ -z "${LINGLONG_FORUM_PROGRAM:-}" ]] || features+=(--forum-program "${LINGLONG_FORUM_PROGRAM}")
+  server=(python3 "${voice_web}" "${features[@]}"
     --listen "[::]:${port}" --tls-cert "${tls_cert}" --tls-key "${tls_key}"
     --console "${console}" --operator-connection "${connection}"
     --redirect-listen "[::]:${redirect_port}" --redirect-to "${address}" --upload-dir "${run}/uploads"

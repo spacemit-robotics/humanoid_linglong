@@ -15,6 +15,8 @@ robot_base:
   fixed_base: true
 driver: {backend: whole_body}
 operator_service:
+  pairing_profile: static
+  booth_profile: booths/welcome.yaml
   bind_address: 127.0.0.1
   port: 8765
   lease_ms: 1000
