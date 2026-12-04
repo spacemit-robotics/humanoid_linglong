@@ -7,6 +7,7 @@ usage() {
     echo "Usage: run_linglong.sh --sim [--no-tui]"
     echo "       run_linglong.sh --real [--profile full|static] [--tui] [--listen ADDRESS] [--public-url URL]"
     echo "       run_linglong.sh --real --service-user USER (root, system service)"
+    echo "       CPU affinity: LINGLONG_AFFINITY=auto|off and LINGLONG_{DRIVER,CONTROL,HMI}_CPUS"
 }
 
 MODE="${1:-}"
@@ -80,6 +81,51 @@ fi
 if [[ "$TUI" == yes && ( ! -t 0 || ! -t 1 ) ]]; then
     echo "TUI 需要交互终端；只启动三个核心进程请加 --no-tui。" >&2
     exit 1
+fi
+
+LINGLONG_AFFINITY="${LINGLONG_AFFINITY:-auto}"
+case "$LINGLONG_AFFINITY" in
+    auto|off) ;;
+    *) echo "LINGLONG_AFFINITY 必须是 auto 或 off。" >&2; exit 1 ;;
+esac
+if [[ "$LINGLONG_AFFINITY" == auto ]]; then
+    TASKSET_BIN=$(command -p -v taskset || true)
+    if [[ -z "$TASKSET_BIN" ]]; then
+        echo "缺少 taskset；设置 LINGLONG_AFFINITY=off 可显式关闭核绑定。" >&2
+        exit 1
+    fi
+    # nproc gives a count, not usable IDs; the inherited mask can have holes.
+    MASKS=$(python3 - "${LINGLONG_DRIVER_CPUS:-}" "${LINGLONG_CONTROL_CPUS:-}" "${LINGLONG_HMI_CPUS:-}" <<'PYTHON'
+import os
+import re
+import sys
+
+allowed = sorted(os.sched_getaffinity(0))
+indices = (2, 3, 5) if len(allowed) >= 6 else tuple(i if i < len(allowed) else 0 for i in (0, 1, 2))
+for role, value, index in zip(("driver", "control", "hmi"), sys.argv[1:], indices):
+    cpus = value or str(allowed[index])
+    for part in cpus.split(","):
+        match = re.fullmatch(r"([0-9]+)(?:-([0-9]+))?", part)
+        if match:
+            lo = int(match[1])
+            hi = int(match[2] or lo)
+            if lo <= hi and sum(lo <= cpu <= hi for cpu in allowed) == hi - lo + 1:
+                continue
+        sys.exit(f"{role} 的 CPU 列表无效或超出当前 cpuset：{cpus}")
+    print(cpus)
+PYTHON
+    )
+    mapfile -t ROLE_MASKS <<< "$MASKS"
+    LINGLONG_DRIVER_CPUS=${ROLE_MASKS[0]}
+    LINGLONG_CONTROL_CPUS=${ROLE_MASKS[1]}
+    LINGLONG_HMI_CPUS=${ROLE_MASKS[2]}
+    echo "LingLong CPU affinity: driver=$LINGLONG_DRIVER_CPUS control=$LINGLONG_CONTROL_CPUS hmi=$LINGLONG_HMI_CPUS"
+else
+    TASKSET_BIN=""
+    LINGLONG_DRIVER_CPUS=""
+    LINGLONG_CONTROL_CPUS=""
+    LINGLONG_HMI_CPUS=""
+    echo "LingLong CPU affinity: off"
 fi
 
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/humanoid-operator/linglong"
@@ -172,6 +218,17 @@ trap 'exit 129' HUP
 start() {
     local NAME="$1"
     shift
+    local ROLE_CPUS=""
+    local AFFINITY_ARGS=()
+    case "$NAME" in
+        driver) ROLE_CPUS="$LINGLONG_DRIVER_CPUS" ;;
+        control) ROLE_CPUS="$LINGLONG_CONTROL_CPUS" ;;
+        hmi) ROLE_CPUS="$LINGLONG_HMI_CPUS" ;;
+        *) echo "未知 LingLong 进程角色：$NAME" >&2; exit 1 ;;
+    esac
+    if [[ "$LINGLONG_AFFINITY" == auto ]]; then
+        AFFINITY_ARGS=("$TASKSET_BIN" --cpu-list "$ROLE_CPUS")
+    fi
     if [[ "$NAME" == driver && "$MODE" == --real && $EUID -ne 0 ]]; then
         # Keep the authentication session but put sudo outside the foreground
         # process group so its terminal monitor cannot consume TUI input.
@@ -179,14 +236,16 @@ start() {
         # The invoking user owns the capture files, not root.
         # shellcheck disable=SC2024
         sudo --non-interactive --user root --group "$(id -gn)" env \
-            SDK_ROOT="$SDK_ROOT" LINGLONG_CONFIG="$CONFIG" "$@" \
+            SDK_ROOT="$SDK_ROOT" LINGLONG_CONFIG="$CONFIG" \
+            "${AFFINITY_ARGS[@]}" "$@" \
             9>&- </dev/null >"$LOG_DIR/$NAME.log" 2>&1 &
         SUDO_PID=$!
         set +m
     elif [[ "$NAME" == driver ]]; then
-        setsid "$@" 9>&- </dev/null >"$LOG_DIR/$NAME.log" 2>&1 &
+        setsid "${AFFINITY_ARGS[@]}" "$@" 9>&- </dev/null >"$LOG_DIR/$NAME.log" 2>&1 &
     else
-        setsid "${AS_OPERATOR[@]}" "$@" 9>&- </dev/null >"$LOG_DIR/$NAME.log" 2>&1 &
+        setsid "${AS_OPERATOR[@]}" "${AFFINITY_ARGS[@]}" "$@" \
+            9>&- </dev/null >"$LOG_DIR/$NAME.log" 2>&1 &
     fi
     PIDS+=("$!")
     NAMES+=("$NAME")
