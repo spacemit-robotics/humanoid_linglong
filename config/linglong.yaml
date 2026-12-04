@@ -17,7 +17,8 @@ robot_base:
   robot_dir: ".."
   threads:
     rl_infer:
-      cpu_affinity: [4, 5, 6, 7]
+      # Shared policy caller, including single-threaded SuperMimic CPU inference.
+      cpu_affinity: [6, 7]
       sched: other
       priority: 0
     control_main:
@@ -870,7 +871,10 @@ rl_policy:
         runtime:
           # PC uses CPU; RISC-V/K3 prefers SpaceMIT EP and may fall back to CPU.
           provider: auto
-          threads: 4
+          threads: 2
+          # Pin only the K3 EP workers; CPU inference ignores EP options.
+          ep_options:
+            SPACEMIT_EP_INTRA_THREAD_AFFINITY: "8;9"
           # SpaceMIT EP compiles its executable path during the first Run.
           # Complete that work before RL takes control; CPU sessions also accept it.
           warmup_runs: 1
