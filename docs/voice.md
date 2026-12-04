@@ -91,6 +91,14 @@ run_linglong_voice.sh autostart-off
 | FULL 默认输出、系统音量 | `LINGLONG_FULL_AUDIO=1` | `--full-audio`；pw-dump、wpctl，须以 PipeWire 会话用户运行 |
 | 云端朗读 | `LINGLONG_CLOUD_TTS=1` | `--cloud-tts`；服务器环境变量 DEEPSEEK_API_KEY、pw-play |
 
+`LINGLONG_BOOTH_ASR` 只填本机可执行文件 `asr_file_demo` 的绝对路径，不附带参数，也不填模型目录。用运行语音服务的账号执行 `test -f "$LINGLONG_BOOTH_ASR" && test -x "$LINGLONG_BOOTH_ASR"` 检查路径和执行权限。再用一段 16 kHz、单声道、16 位 PCM WAV 试跑：
+
+```bash
+"$LINGLONG_BOOTH_ASR" sample.wav --provider cpu
+```
+
+确认标准输出有一行 `文本: 介绍 K3`（内容随录音变化）。服务按同样的方式调用程序，未设置此变量时不启用录音口令。
+
 以上功能默认不启用；选择云端后，STATIC 已确认步骤的讲解词、FULL 管理员手动提交的朗读文字会发送给 K3 所用的 DeepSeek TTS 服务，可能按账户计费。云端优先于本地讲解；不上传原始展台录音，不因失败自动重试或改发其他供应商。合成限时 60 秒、播放限时 180 秒。网页的「仅重试讲解」重读当前已确认的步骤，不重推动作。音量范围 0–100%；更换系统默认输出不会重路由明确绑定 ALSA 声卡的已有语音进程。用服务自己的环境文件提供云密钥，勿写入命令行或机型文件。
 
 两仓安装后在 LingLong 仓库执行 `LINGLONG_PAIR_TEST_PREFIX="$PREFIX" python3 tests/test_console_switch.py` 可在本机复核固定扫码、两次模式切换、旧令牌拒绝及论坛观察者连接。需要 openssl、qrencode、Python 的 yaml 和 websocket-client，不启动 driver/control。
