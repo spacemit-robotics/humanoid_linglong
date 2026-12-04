@@ -31,7 +31,7 @@ logging:
   telemetry: {enabled: true, rate_hz: 20, control_rate_hz: 50, hardware_rate_hz: 100, timing_window_s: 5}
   driver_monitor: {enabled: true, rate_hz: 2}
 behavior_manager:
-  safety: {driver_state_timeout_s: 0.05, release_duration_s: 1.0}
+  safety: {driver_state_timeout_s: 0.10, release_duration_s: 1.0}
   damp_kd: [1.2, 0.6, 0.6, 2.0, 0.4, 0.4, 0.4, 1.2, 0.6, 0.6, 2.0, 0.4, 0.4, 0.4]
   home:
     gain_ramp_duration: 1.0

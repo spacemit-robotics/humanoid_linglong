@@ -4,6 +4,8 @@ whole_body:
   cycle_s: 0.002
   startup_feedback_timeout_s: 1.5
   feedback_timeout_s: 0.04
+  # Total communication window measured from the last valid feedback.
+  communication_tolerance_s: 0.10
   command_timeout_s: 0.1
   require_motor_receive_timestamps: true
   startup_mode: disabled

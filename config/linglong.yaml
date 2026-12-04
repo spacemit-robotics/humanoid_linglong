@@ -100,8 +100,8 @@ simulation:
 
 behavior_manager:
   safety:
-    # Driver states normally arrive every 2 ms; 50 ms tolerates transient jitter.
-    driver_state_timeout_s: 0.05
+    # Match the hardware communication window for missing or stalled driver states.
+    driver_state_timeout_s: 0.10
     max_roll: 0.7
     max_pitch: 0.7
     # Ramp down finite gains before disabling; invalid feedback bypasses the ramp.
