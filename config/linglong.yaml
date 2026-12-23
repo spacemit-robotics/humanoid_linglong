@@ -870,6 +870,9 @@ rl_policy:
       sonic:
         # LingLong SONIC encoder/decoder merged into the SDK model-I/O layout.
         model_path: "policy/sonic/sonic_model_merged_v45_20260914_ref_fix.onnx"
+        switch_group: linglong_full_body
+        policy_switch:
+          transition_duration: 0.5
         runtime:
           # PC uses CPU; RISC-V/K3 prefers SpaceMIT EP and may fall back to CPU.
           provider: auto
@@ -979,6 +982,9 @@ rl_policy:
         # Static-standing checkpoint; requires the SuperMimic PolicyAdapter in common.
         # Resources follow the same policy/<name>/ layout as the other policies.
         model_path: "policy/supermimic/decoder.onnx"
+        switch_group: linglong_full_body
+        policy_switch:
+          transition_duration: 0.5
         runtime:
           provider: cpu
           threads: 1
