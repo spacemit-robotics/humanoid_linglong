@@ -36,6 +36,7 @@ class PolicySwitchConfig(unittest.TestCase):
         for name in HOT_SWITCH_POLICIES:
             switch = self.policies[name].get("policy_switch", {})
             duration = switch.get("transition_duration")
+            self.assertNotIsInstance(duration, bool)
             self.assertIsInstance(duration, (int, float))
             self.assertTrue(math.isfinite(duration))
             self.assertGreaterEqual(duration, 0.0)
