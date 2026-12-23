@@ -23,7 +23,7 @@ humanoid_linglong。三个仓库必须安装到同一 `PREFIX`；不再单独构
 - `~/.config/linglong_voice/tls/fullchain.pem` 和 `key.pem`：匹配
   `<主机名>.spacemit-interaction.cc` 且受手机信任的证书。
 - 机器人内网 DNS 将该域名解析到 K3；手机先连接机器人 Wi-Fi。
-- 系统需提供 `espeak-ng`、`amixer`，生成二维码还需 `qrencode`。
+- 系统需提供 `espeak-ng`，生成二维码还需 `qrencode`。
 
 HMI 和语音以同一普通用户运行，读取
 `~/.local/state/humanoid-operator/linglong/connection.json`。
@@ -41,7 +41,7 @@ run_linglong_voice.sh status
 run_linglong_voice.sh qr
 ```
 
-默认扬声器为 `SPV Composite`，就绪后将 PCM 音量设为 alsamixer 刻度 80。
+语音播放使用系统默认输出；K3 默认输出通常是 `SPV Composite`。启动时不再固定打开某张 ALSA 声卡，也不覆盖系统保存的输出音量。FULL 网页的输出选择和音量控制因此作用于语音使用的默认输出流。`--silent` 仍显式关闭语音播放。
 `start --silent` 不播放声音，但仍会连接对话模型和动作工具，不是无硬件测试模式。
 默认 HTTPS 端口 8443、HTTP 跳转端口 8442；YAML 的 `operator_service.voice_chat_port`
 须与跳转端口一致。`start --port N` 使用 N 和 N-1，仅适合手动调试。
@@ -99,6 +99,6 @@ run_linglong_voice.sh autostart-off
 
 确认标准输出有一行 `文本: 介绍 K3`（内容随录音变化）。服务按同样的方式调用程序，未设置此变量时不启用录音口令。
 
-以上功能默认不启用；选择云端后，STATIC 已确认步骤的讲解词、FULL 管理员手动提交的朗读文字会发送给 K3 所用的 DeepSeek TTS 服务，可能按账户计费。云端优先于本地讲解；不上传原始展台录音，不因失败自动重试或改发其他供应商。合成限时 60 秒、播放限时 180 秒。网页的「仅重试讲解」重读当前已确认的步骤，不重推动作。音量范围 0–100%；更换系统默认输出不会重路由明确绑定 ALSA 声卡的已有语音进程。用服务自己的环境文件提供云密钥，勿写入命令行或机型文件。
+以上功能默认不启用；选择云端后，STATIC 已确认步骤的讲解词、FULL 管理员手动提交的朗读文字会发送给 K3 所用的 DeepSeek TTS 服务，可能按账户计费。云端优先于本地讲解；不上传原始展台录音，不因失败自动重试或改发其他供应商。合成限时 60 秒、播放限时 180 秒。网页的「仅重试讲解」重读当前已确认的步骤，不重推动作。音量范围 0–100%；语音引擎使用系统默认输出，不再固定到 `SPV Composite`，由 PipeWire/WirePlumber 管理默认流路由。用服务自己的环境文件提供云密钥，勿写入命令行或机型文件。
 
 两仓安装后在 LingLong 仓库执行 `LINGLONG_PAIR_TEST_PREFIX="$PREFIX" python3 tests/test_console_switch.py` 可在本机复核固定扫码、两次模式切换、旧令牌拒绝及论坛观察者连接。需要 openssl、qrencode、Python 的 yaml 和 websocket-client，不启动 driver/control。

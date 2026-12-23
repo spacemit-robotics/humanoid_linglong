@@ -35,7 +35,6 @@ pid_file="${run}/voice.pid"
 mode_file="${run}/voice.mode"
 url_file="${run}/voice.url"
 unit=linglong-voice.service
-speaker_volume=80  # 扬声器音量，使用 alsamixer 的 PCM 显示刻度（amixer -M）。
 unit_file="${config}/systemd/user/${unit}"
 
 usage() { sed -n '6,14p' "$0"; }
@@ -84,25 +83,13 @@ rotate_logs() {
   done
 }
 
-# 把扬声器 PCM 音量设成 speaker_volume。ptt_chat 直接打开 ALSA 声卡，只受这个硬件音量影响；开机时 WirePlumber 会按它
-# 记住的值（没记过是 40%，alsamixer 显示 34）改一次，所以等 ptt_chat 就绪、占住声卡后再设，WirePlumber 也会记下这个值。
-set_volume() {
-  local card
-  card="$(awk -v d="${device}" 'index($0, d) { print $1; exit }' /proc/asound/cards)"
-  if [[ -n "${card}" ]] && amixer -q -c "${card}" -M sset PCM "${speaker_volume}%" 2>/dev/null; then
-    echo "$(date +%T) 扬声器音量 ${speaker_volume}（$(amixer -c "${card}" sget PCM | grep -o '\[-\?[0-9.]*dB\]' | head -1)）"
-  else
-    echo "$(date +%T) 扬声器音量没设上（声卡「${device}」${card:+ card ${card}}），保持原样"
-  fi
-}
-
 # 本次启动从 voice.log 的哪个位置开始写（就绪判断只看这之后的内容）
 log_mark() { stat -c %s "${logs}/voice.log" 2>/dev/null || echo 0; }
 log_header() { echo "==== $(date "+%F %T") 启动${*:+ $*} ===="; }
 
 # 解析参数、检查依赖、生成运行时文件，设好 device / address / server（完整命令行）；start 和 run 共用
 prepare() {
-  device="SPV Composite"
+  device="系统默认输出"
   local port=8443
   while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -183,7 +170,11 @@ EOF
     --redirect-listen "[::]:${redirect_port}" --redirect-to "${address}" --upload-dir "${run}/uploads"
     --chat-log "${logs}/chat.log" --actions "${actions}" --idle-reset 300 --
     "${staging}/bin/ptt_chat" --llm-url "${api_base}" --model "${model}" --llm-extra-body "${extra_body}"
-    --mcp-config "${run}/mcp.json" -o "${device}" --playback-rate 16000 --playback-channels 2)
+    --mcp-config "${run}/mcp.json")
+  # An explicit PortAudio device stays bound for the lifetime of ptt_chat. Let
+  # WirePlumber route the stream through its current default output instead.
+  [[ "${device}" != none ]] || server+=( -o none )
+  server+=( --playback-rate 16000 --playback-channels 2 )
 }
 
 # ptt_chat 要连得上大模型、打得开扬声器才算就绪（连不上时 ptt_server 隔 15 s 重启它，控制台照常可用）。
@@ -217,7 +208,7 @@ start() {
     local mark
     mark="$(log_mark)"
     systemctl --user start "${unit}"
-    wait_ready "SPV Composite" "${mark}" unit_active || fail "还没就绪，会自己重试，$0 logs 看进度，$0 stop 停止"
+    wait_ready "系统默认输出" "${mark}" unit_active || fail "还没就绪，会自己重试，$0 logs 看进度，$0 stop 停止"
     return
   fi
   if running; then
@@ -234,28 +225,17 @@ start() {
   echo "${device}" > "${mode_file}"
   echo "${address}" > "${url_file}"
   wait_ready "${device}" "${mark}" running || { stop_group; exit 1; }
-  [[ "${device}" == none ]] || set_volume | tee -a "${logs}/voice.log"
 }
 
-# systemd 用的前台模式：等扬声器插上再起；启动失败（例如灵龙服务还没起来）由 systemd 15 s 后重启
+# systemd 用的前台模式：ptt_chat 打开当前系统默认输出；ptt_server 在子进程失败后重试。
 run_foreground() {
   rotate_logs
-  local mark
-  mark="$(log_mark)"
   exec >> "${logs}/voice.log" 2>&1 < /dev/null
   log_header "(systemd)" "$@"
   prepare "$@"
-  if [[ "${device}" != none ]] && ! grep -qF "${device}" /proc/asound/cards; then
-    echo "$(date +%T) 等待扬声器「${device}」插上"
-    until grep -qF "${device}" /proc/asound/cards; do sleep 5; done
-  fi
   echo $$ > "${pid_file}"
   echo "${device}" > "${mode_file}"
   echo "${address}" > "${url_file}"
-  if [[ "${device}" != none ]]; then  # 等 ptt_chat 第一次就绪后设音量（没网时可能要等很久；服务停止时随之结束）
-    ( (until tail -c +$((mark + 1)) "${logs}/voice.log" | grep -F "ptt_chat 就绪" > /dev/null; do sleep 2; done
-       set_volume) & )  # 两层括号：交给 systemd 回收，不在 ptt_server 下留僵尸进程
-  fi
   exec "${server[@]}"
 }
 
@@ -282,7 +262,7 @@ autostart_on() {
   local mark
   mark="$(log_mark)"
   systemctl --user restart "${unit}"
-  wait_ready "SPV Composite" "${mark}" unit_active || fail "还没就绪，会自己重试，$0 logs 看进度"
+  wait_ready "系统默认输出" "${mark}" unit_active || fail "还没就绪，会自己重试，$0 logs 看进度"
   echo "已开开机自启（${unit_file}）"
 }
 
