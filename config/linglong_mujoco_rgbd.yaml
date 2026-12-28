@@ -78,6 +78,9 @@ simulation:
     # Smoke-test start and assist heights.
     init_height: 1.0
     assist_height: 1.0
+    # Horizontal assist damping is half this value. Keep it at or above critical
+    # (about 250 N*s/m for 61.7 kg) or the base swings when DAMP re-enables assist.
+    assist_kd: 500.0
     scene_xml: "scene_rgbd.xml"
     # Simulation step period.
     sim_dt: 0.001
