@@ -265,9 +265,9 @@ sudo --user root systemctl enable --now linglong@full.service
 
 `config/linglong.yaml` 保存通信、FSM 和策略参数，`config/linglong_hardware.yaml` 保存 CAN、IMU、关节映射及硬件标定参数。硬件配置仅适用于匹配的机器人版本和标定结果。
 
-SONIC 使用同一个全身策略跟踪 `sonic_actions` 中选择的参考动作，策略和动作参数见
-`config/linglong.yaml`。模型与参考动作单独分发，不包含在源码包中；部署时将资源
-放入 `policy/sonic/`，并确认文件路径与配置一致。
+SONIC 使用同一个全身策略跟踪 `sonic_actions` 中选择的参考动作。将灵龙配套的
+`encoder.onnx`、`decoder.onnx` 和参考动作目录放入 `policy/sonic/`，
+路径与 `config/linglong.yaml` 保持一致。
 
 仿真模型资源说明见 [resources/README.md](resources/README.md)。
 
