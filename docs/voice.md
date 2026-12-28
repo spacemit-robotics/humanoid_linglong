@@ -14,7 +14,7 @@
 ## 准备
 
 按 omni_agent 的说明构建语音依赖并准备模型，再分别编译 omni_agent、humanoid_common、
-humanoid_linglong。三个仓库必须安装到同一 `PREFIX`；不再单独构建 humanoid_operator_mcp 仓库。
+humanoid_linglong。三个仓库必须安装到同一 `PREFIX`。
 构建灵龙或 common 本身不会自动安装语音依赖。
 
 运行用户需准备以下文件，密钥和证书不入库：
@@ -27,7 +27,7 @@ humanoid_linglong。三个仓库必须安装到同一 `PREFIX`；不再单独构
 
 HMI 和语音以同一普通用户运行，读取
 `~/.local/state/humanoid-operator/linglong/connection.json`。
-先确认运控服务状态与展示环境安全；语音服务不会替代 full/static 服务的准备流程。
+先确认运控服务状态和周围环境安全；语音服务不会替代 full/static 服务的准备流程。
 静态模式自动准备可能使双臂运动，启动前必须固定底座并清空运动范围。
 
 ## 启停
@@ -41,8 +41,8 @@ run_linglong_voice.sh status
 run_linglong_voice.sh qr
 ```
 
-语音播放使用系统默认输出；K3 默认输出通常是 `SPV Composite`。启动时不再固定打开某张 ALSA 声卡，也不覆盖系统保存的输出音量。FULL 网页的输出选择和音量控制因此作用于语音使用的默认输出流。`--silent` 仍显式关闭语音播放。
-`start --silent` 不播放声音，但仍会连接对话模型和动作工具，不是无硬件测试模式。
+语音从系统默认输出播放，K3 上通常是 `SPV Composite`。音量和输出设备在系统或全身模式的网页中设置。
+`start --silent` 不播放声音，但仍会连接对话模型和执行动作，不能当作无硬件测试模式。
 默认 HTTPS 端口 8443、HTTP 跳转端口 8442；YAML 的 `operator_service.voice_chat_port`
 须与跳转端口一致。`start --port N` 使用 N 和 N-1，仅适合手动调试。
 
@@ -56,7 +56,7 @@ run_linglong_voice.sh autostart-off
 
 `autostart-on` 安装并立即启动用户服务，启用 linger 后无需登录即可开机启动。
 它与 `linglong@full.service` / `linglong@static.service` 分开管理；语音启动失败后每 15 秒重试。
-更换脚本安装路径后需重新执行一次 `autostart-on`，旧服务不会自动改用新脚本。
+更换脚本安装路径后需重新执行一次 `autostart-on`。
 普通 `stop` 不关闭下次开机自启，`autostart-off` 才关闭。
 
 ## 配置与记录
@@ -69,26 +69,46 @@ run_linglong_voice.sh autostart-off
 `output/linglong_voice/run/mcp.json`，二维码在同目录 `console_qr.png`。
 固定二维码只含可换取当前模式公开令牌的别名，手动控制仍需网页管理员验证。
 
-语音日志在 `output/linglong_voice/logs/voice.log` 和 `chat.log`，重启后追加；
-启动时分别超过 5 MiB / 20 MiB 才轮换一份 `.1`，不是运行中的硬容量上限。
-控制、driver 和 CSV 日志仍由机型 YAML 的 `logging.directory` 管理。
+语音日志在 `output/linglong_voice/logs/voice.log` 和 `chat.log`，重启后追加。
+每次启动时检查大小，分别超过 5 MiB、20 MiB 时轮换为 `.1`。
+控制、driver 和 CSV 日志的位置由机型 YAML 的 `logging.directory` 指定。
 使用独立 `STAGING_PREFIX` / `PREFIX` 时，语音运行目录随该 prefix 放在其上一级目录，
 避免与主 SDK 输出混用。
 
-## 一个展台二维码切换 FULL / STATIC
+## 固定二维码
 
-先在同一安装目录运行 `run_linglong_voice.sh qr`，把生成的 PNG 打印贴在展台。固定 HTTPS 入口使用独立的配对密钥；FULL、STATIC 的 HMI 各自管理本模式的凭据，共用活动连接文件。切换运控服务后可使用原二维码；重新登录管理员、接管后才能操作。没有活动 HMI 时不会发放令牌。HMI 自己导出的 HTTP 二维码与这个固定 HTTPS 码不同。
+`run_linglong_voice.sh qr` 生成的 HTTPS 二维码在固定底座（static）和全身（full）模式下通用，切换运控服务后不需要重新生成。切换后要重新登录管理员并接管，才能操作机器人。HMI 没有运行时，扫码不能连接。HMI 自己导出的 HTTP 二维码是另一个码，与它不通用。
 
-密钥与摘要在 `~/.config/linglong_voice/pairing/`（目录 0700，文件 0600）。不要把它们、PNG 或证书私钥放进仓库。需作废展台码时停用转播和语音服务、删除该目录内的 qr.key 和 qr.sha256、重新运行 qr、更换现场贴纸。要撤回已换出的公开令牌，还须停对应 HMI，轮换各模式的公开 credential 后重启。
+密钥和摘要保存在 `~/.config/linglong_voice/pairing/`（目录 0700，文件 0600）。不要把它们、二维码图片或证书私钥放进仓库。
 
-仅用网页或论坛音轨时，可用安装目录 `share/humanoid_linglong/linglong-web.service.in`：把 `@WEB_SERVER@` 换成 common 安装的 `share/humanoid_common/operator_web/voice/ptt_server.py` 绝对路径，`@LAN_HOST@` 换成证书域名，保存到 `~/.config/systemd/user/linglong-web.service`。执行 `systemctl --user daemon-reload` 和 `systemctl --user enable --now linglong-web.service`。它与 linglong-voice 共用 8443/8442，同一时间只运行一个。无引擎模式不启动对话；HTTPS/WSS 页面独立于引擎和 HMI 的启停。
+要让旧二维码失效，按以下步骤操作：
 
-| 用途 | 语音启动脚本的环境变量 | 无引擎服务的附加参数 / 依赖 |
-|---|---|---|
-| STATIC 本地讲解 | `LINGLONG_BOOTH_NARRATION=1` | 仅语音服务；须确认安装的 ptt_chat 支持 speak |
-| STATIC 按住录音、只转写 | `LINGLONG_BOOTH_ASR=/绝对路径/asr_file_demo` | 仅语音服务；需要本机 ASR 模型和 CPU provider |
-| FULL 论坛音轨 | `LINGLONG_FORUM_PROGRAM=/机型源码绝对路径/resources/forum/program.json` | `--forum-program <同一文件>`；python3-websocket、pw-play |
-| FULL 默认输出、系统音量 | `LINGLONG_FULL_AUDIO=1` | `--full-audio`；pw-dump、wpctl，须以 PipeWire 会话用户运行 |
+1. 停止网页和语音服务。
+2. 删除上述目录中的 `qr.key` 和 `qr.sha256`。
+3. 重新运行 `run_linglong_voice.sh qr`。
+
+已经扫码连接的手机仍持有访问令牌。要一并收回，还需停止对应的 HMI，更换各模式的公开凭据后重启。
+
+## 只使用网页，不启动对话
+
+不需要语音对话时，可以单独运行网页服务：
+
+1. 复制安装目录中的 `share/humanoid_linglong/linglong-web.service.in`，把 `@WEB_SERVER@` 换成 `share/humanoid_common/operator_web/voice/ptt_server.py` 的绝对路径，`@LAN_HOST@` 换成证书域名。
+2. 保存为 `~/.config/systemd/user/linglong-web.service`。
+3. 执行 `systemctl --user daemon-reload` 和 `systemctl --user enable --now linglong-web.service`。
+
+它和 `linglong-voice` 都使用 8443、8442 端口，同一时间只能运行一个。网页服务可以独立启停，不影响 HMI。
+
+## 可选功能
+
+以下功能默认关闭。使用语音服务时设置环境变量，只使用网页服务时在启动命令中加上对应参数：
+
+| 功能 | 语音服务的环境变量 | 网页服务的参数和依赖 |
+| --- | --- | --- |
+| 固定底座：本地讲解 | `LINGLONG_BOOTH_NARRATION=1` | 不支持，只能用语音服务。`ptt_chat` 须支持 speak |
+| 固定底座：录音口令 | `LINGLONG_BOOTH_ASR=/绝对路径/asr_file_demo` | 不支持，只能用语音服务。需要本机 ASR 模型和 CPU provider |
+| 全身：节目播放 | `LINGLONG_FORUM_PROGRAM=/机型源码绝对路径/resources/forum/program.json` | `--forum-program <同一文件>`；python3-websocket、pw-play |
+| 全身：输出设备和音量 | `LINGLONG_FULL_AUDIO=1` | `--full-audio`；pw-dump、wpctl，须以 PipeWire 会话用户运行 |
 | 云端朗读 | `LINGLONG_CLOUD_TTS=1` | `--cloud-tts`；服务器环境变量 DEEPSEEK_API_KEY、pw-play |
 
 `LINGLONG_BOOTH_ASR` 只填本机可执行文件 `asr_file_demo` 的绝对路径，不附带参数，也不填模型目录。用运行语音服务的账号执行 `test -f "$LINGLONG_BOOTH_ASR" && test -x "$LINGLONG_BOOTH_ASR"` 检查路径和执行权限。再用一段 16 kHz、单声道、16 位 PCM WAV 试跑：
@@ -99,6 +119,15 @@ run_linglong_voice.sh autostart-off
 
 确认标准输出有一行 `文本: 介绍 K3`（内容随录音变化）。服务按同样的方式调用程序，未设置此变量时不启用录音口令。
 
-以上功能默认不启用；选择云端后，STATIC 已确认步骤的讲解词、FULL 管理员手动提交的朗读文字会发送给 K3 所用的 DeepSeek TTS 服务，可能按账户计费。云端优先于本地讲解；不上传原始展台录音，不因失败自动重试或改发其他供应商。合成限时 60 秒、播放限时 180 秒。网页的「仅重试讲解」重读当前已确认的步骤，不重推动作。音量范围 0–100%；语音引擎使用系统默认输出，不再固定到 `SPV Composite`，由 PipeWire/WirePlumber 管理默认流路由。用服务自己的环境文件提供云密钥，勿写入命令行或机型文件。
+启用云端朗读后：
 
-两仓安装后在 LingLong 仓库执行 `LINGLONG_PAIR_TEST_PREFIX="$PREFIX" python3 tests/test_console_switch.py` 可在本机复核固定扫码、两次模式切换、旧令牌拒绝及论坛观察者连接。需要 openssl、qrencode、Python 的 yaml 和 websocket-client，不启动 driver/control。
+- 固定底座模式的步骤讲解词，以及全身模式中管理员提交的朗读文字，会发送给 DeepSeek TTS 服务，可能按账户计费。录音不会上传。
+- 云端朗读优先于本地讲解。失败时不会自动重试或改用其他服务，可在网页点「仅重试讲解」重读当前步骤，不会重复动作。
+- 合成限时 60 秒，播放限时 180 秒。
+- 云端密钥写在服务自己的环境文件中，不要写入命令行或机型文件。
+
+`humanoid_common` 和本仓库都安装后，可在本仓库执行以下测试，检查固定二维码、模式切换和节目播放连接。需要 openssl、qrencode、Python 的 yaml 和 websocket-client，不启动 driver/control。
+
+```bash
+LINGLONG_PAIR_TEST_PREFIX="$PREFIX" python3 tests/test_console_switch.py
+```

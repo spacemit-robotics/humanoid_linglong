@@ -1,33 +1,96 @@
-# 换展台：运营和 AI 的配置入口
+# 动作与讲解编排
 
-先确认使用 **STATIC 固定基座**还是 **FULL 论坛**。拿到主办方的节目单再动手：每一步的名称、手势或参考动作、触发方式、讲解词或音频、顺序和结束条件。不从上一场演出推断下一场也要五步。
+灵龙可以按编排好的内容做动作和说话，不需要改代码。两种运行模式的编排方式不同：
 
-## STATIC：每个展台一份 YAML
+| 模式 | 播放方式 | 配置文件 |
+| --- | --- | --- |
+| 固定底座（static） | 分步播放。每步一个双臂动作，可以配一段讲解词，由按钮或口令触发 | `config/booths/*.yaml` |
+| 全身（full） | 单段或循环播放。每段一个全身动作和一段音频 | `resources/forum/program.json` |
 
-1. 复制 `config/booths/template.yaml` 为同目录下的新文件。在 `steps` 中按现场顺序增删整项，网页据此生成按钮。默认迎宾展台是两步；互动模板是三步，第一步和第三步可以用同一个动作。
-2. 每步一个不会复用的 `id`（小写字母、数字、短横线或下划线）；`label` 是给人看的按钮标题，`action` 必须在当前 STATIC 轨迹目录中。用 `aliases` 明确列出允许触发的完整文字或口令，拒绝歧义；不使用子串匹配。讲解词 `text` 单行，留空表示只做动作。不要把产品名、具体动作键或中文口令加入 common 源码。
-3. 在 `config/linglong_static.yaml` 的 `operator_service.booth_profile` 选择该文件（相对于机型 YAML），并重启对应 HMI。普通展台复用上游动作包和默认 `trajectory.catalog_file/catalog`。
-4. 管理员登录、持有控制权、状态在线且处于 TRAJECTORY 时，点击按钮、提交完整文字或按住说话。录音在本机识别，不经过聊天。控制器确认受理动作后才发讲解；讲解失败不会重推动作。STATIC 不自动轮播，不自动接管。语音配置见 [语音说明](voice.md)。
-5. 核对按钮次序、各别名、否定句、失权和停机后的行为。先在非硬件环境核对配置和协议；动作空间和音量由现场人员复核。
+## 固定底座：分步播放
 
-## 重现 K3 大会五步
+### 编写步骤
 
-`config/booths/k3_conference.yaml` 保留迎宾、进迭时空、K3、V100、展台活动五步。若要启用，在 **同一份 STATIC 机型 YAML** 设置以下三个现有/新增配置键（合入已有节点，不要新增重复 YAML 键）：
+复制 `config/booths/template.yaml` 为同目录下的新文件，按播放顺序填写 `steps`，例如：
 
-| 键 | 值 |
-|---|---|
-| `operator_service.booth_profile` | `booths/k3_conference.yaml` |
-| `behavior_manager.trajectory.catalog_file` | `booths/k3_actions.yaml` |
-| `behavior_manager.trajectory.catalog` | `k3_actions` |
+```yaml
+title: 动作示例
+steps:
+  - id: greeting
+    label: 打招呼
+    action: wave_under_head
+    aliases: [打招呼, 挥挥手]
+    text: 大家好，我是灵龙。
+  - id: thanks
+    label: 致谢
+    action: right_hand_on_heart
+    aliases: [致谢]
+    text: 谢谢大家。
+```
 
-专场目录只列这五个动作。迎宾动作按仓库原流程下载 `wave_under_head.npz`，其余四个 14 轴轨迹随本仓提供。不能拿左右指引轨迹在不同摆位直接换台；先确认展柜和观众站位。回到通用迎宾展台时，恢复 `booths/welcome.yaml` 和原有 `linglong.yaml / upper_body_actions`。
+`title` 是网页上显示的标题，每一步的字段如下：
 
-## FULL：节目单单独维护
+| 字段 | 说明 |
+| --- | --- |
+| `id` | 步骤标识，不能重复，只用小写字母、数字、短横线或下划线 |
+| `label` | 按钮上的名称 |
+| `action` | 动作键，须在当前动作目录中。不同步骤可以用同一个动作 |
+| `aliases` | 触发这一步的口令，不同步骤不能重复 |
+| `text` | 讲解词，写成一行。留空则只做动作 |
 
-FULL 论坛的节目和 STATIC 手势分开：每段绑定已经注册的 SuperMimic 参考动作和对应音频，确认动作、音频均结束才进入下一段。变更顺序、音频或下一场主题时修改机型节目单，不在网页添加展会名称。切换模式后重新配对、登录和接管；不要延用上一模式的待执行步骤。
+然后在 `config/linglong_static.yaml` 中把 `operator_service.booth_profile` 改为新文件的路径（相对 `config/`），重启 HMI。
 
-节目入口为 `resources/forum/program.json`。当前为「主动迎宾 → 论坛介绍 → 论坛引导」；迎宾音乐在动作确认播放后等 2 秒。单段播放到此为止；循环模式等待**同一请求**的动作结束、WAV 播放进程正常退出，再等 5 秒开始下一段。取消、失权、失联或播放失败都不会进入下一段。恢复后由工作人员重新开始。
+### 播放
 
-新增节目时先在 FULL 的 `forum_actions` 登记动作；保留中立 `standby`，不要把第一段作为默认动作。每段在 JSON 中给出 action、label、同目录的 PCM WAV、SHA-256 和可选 delay_s。使用已有动作仅改节目单和音频；新动作另补参考 NPZ。三段源自 K3 论坛定稿，迎宾使用 D01 正式播报，引导使用肩后收 25° 版。迁移到上游时将 K3 关节偏移恢复为绝对角度，保留速度和基座高度，根节点索引为 0。策略模型沿用机型下载流程。
+在网页上登录管理员并接管控制权，等状态变为 TRAJECTORY，再用以下任一方式触发步骤：
 
-配置检查：`python3 -m unittest discover -s tests -p test_booth_profiles.py`。安装 common 后可运行 `test_trajectory config/linglong_static.yaml`；启用大会目录时对实际选用的机型 YAML 再跑一次。FULL 的 `test_policy_adapter config/linglong.yaml "$PWD" supermimic` 需要已下载的两个 ONNX。它们使用真实读入路径，但不代表电机、现场摆位或扬声器已验收。
+- 点击步骤按钮。
+- 输入口令，点「执行口令」。
+- 按住录音按钮说出口令，松开后识别。
+
+口令须整句一致，大小写、空格和句末标点不影响匹配。每次触发只播放一步，不会自动进入下一步。
+
+机器人接受动作后才开始讲解。讲解失败时可以点「仅重试讲解」，不会重复动作。讲解和录音默认关闭，启用方法见[可选功能](voice.md#可选功能)。
+
+### 更换动作目录
+
+默认使用 `config/linglong.yaml` 的 `upper_body_actions`，动作文件由 `download_models_linglong.sh` 下载。
+
+`config/booths/k3_actions.yaml` 是另一组动作，包含胸前挥手、胸前开合、指引左侧、指引右侧和指引两侧。要使用这组动作，修改 `config/linglong_static.yaml` 中已有的两个键：
+
+| 键 | 默认值 | 改为 |
+| --- | --- | --- |
+| `behavior_manager.trajectory.catalog_file` | `linglong.yaml` | `booths/k3_actions.yaml` |
+| `behavior_manager.trajectory.catalog` | `upper_body_actions` | `k3_actions` |
+
+步骤文件里的 `action` 也要换成这组动作的键。指引动作的方向是固定的，使用前先确认手臂指向是否合适。
+
+## 全身模式：连续播放
+
+节目由 `resources/forum/program.json` 定义，按顺序列出每一段的动作和音频：
+
+| 字段 | 说明 |
+| --- | --- |
+| `policy` | 播放动作的策略，须与当前策略一致 |
+| `interval_s` | 循环播放时两段之间的间隔，1～120 秒 |
+| `steps[].action` | 动作键，须在 `config/linglong.yaml` 的 `forum_actions` 中，同一节目内不能重复 |
+| `steps[].label` | 网页上显示的名称 |
+| `steps[].file` | 音频文件，与 `program.json` 放在同一目录。格式为 16 位 PCM WAV，不超过 120 秒和 16 MiB |
+| `steps[].sha256` | 音频文件的 SHA-256，用 `sha256sum <文件>` 计算 |
+| `steps[].delay_s` | 动作开始后等待多少秒再播放音频，0～10 秒，默认 0 |
+
+使用新动作时，把参考动作 NPZ 登记到 `forum_actions`。`default_action` 保持为 `standby`。
+
+节目播放默认关闭，启用方法见[可选功能](voice.md#可选功能)。启用后在网页上登录管理员并接管控制权，选择起始段，再点「播放本段」或「循环节目」。动作和音频都结束后才会进入下一段。取消动作、失去控制权、断线或播放失败时节目停止，需要手动重新开始。
+
+## 检查配置
+
+以下命令在本仓库目录执行，不连接硬件。`test_trajectory` 和 `test_policy_adapter` 随 `humanoid_common` 安装。
+
+```bash
+python3 -m unittest discover -s tests -p test_booth_profiles.py
+test_trajectory config/linglong_static.yaml
+test_policy_adapter config/linglong.yaml "$PWD" supermimic   # 全身模式，需要先下载策略模型
+```
+
+这些命令只检查配置和动作文件。首次在实机上播放前，先清空手臂活动范围，逐步确认动作和音量。
