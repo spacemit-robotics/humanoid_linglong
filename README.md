@@ -1,7 +1,5 @@
 # humanoid_linglong — 灵龙
 
-展台节目、K3 五步配置和新展台模板见 [换展台指南](docs/booths.md)。
-
 ## 项目简介
 
 灵龙 L1 V1.4 人形机器人应用包，28 自由度（左腿 6 + 右腿 6 + 头部 2 + 左臂 7 + 右臂 7）。包含该机型专属的 YAML 配置、MuJoCo 仿真资源、RL 策略模型及启动脚本，通用控制逻辑见 `humanoid_common` 仓库。
@@ -15,11 +13,12 @@
 - sim2sim 跨机推理（PC 仿真 + K3 板卡 RL 推理）
 - K3 板卡实机控制（28 轴电机、并联脚踝和 Forsense IMU）
 - 多套步行与动作跟踪策略；可选策略以 `config/linglong.yaml` 中的 `policy_names` 为准
-- 仿真使用终端 TUI；实机另支持 Android App 和手机扫码网页，统一经过 HMI 服务接入
+- SONIC 与 SuperMimic 可在 RL 中直接切换，过渡 0.5 秒
+- 仿真和实机都支持终端 TUI、网页、手机扫码和 Android App；仿真默认只开放本机访问
 
 不支持：
 - 在线训练或策略更新
-- 通过当前 28 自由度控制链路驱动手部末端执行器
+- 驱动手部末端执行器（控制链路只包含 28 个身体关节）
 
 ## 快速开始
 
@@ -79,13 +78,13 @@ download_models_linglong.sh
 driver 后端与 HMI 接入模式，不改 YAML；全身模式不自动上电。
 
 ```bash
-run_linglong.sh --sim    # 三个核心进程和原终端 TUI；不提供网页、App 或二维码
+run_linglong.sh --sim    # 启动三个核心进程和终端 TUI，网页为 http://127.0.0.1:8765/
 ```
 
 脚本在当前终端看护进程；Ctrl+C 一起退出。已有核心进程时拒绝重复启动，不终止其他
 进程。三个进程的标准输出和错误输出保存在 YAML 的 `logging.directory` 下的
 `linglong_launch_*/driver.log`、`control.log`、`hmi.log`；默认根目录为 SDK 的
-`log/humanoid/`，与原 `events.log`、CSV 日志统一存放。原运行日志的会话目录不变。
+`log/humanoid/`，与 `events.log`、CSV 日志放在一起。
 仅启动核心进程可加 `--no-tui`，再单独执行 `run_hmi_tui_linglong.sh`。
 
 **FSM 完整仿真（三个核心进程，另开终端客户端）**：
@@ -93,8 +92,15 @@ run_linglong.sh --sim    # 三个核心进程和原终端 TUI；不提供网页�
 ```bash
 run_driver_linglong.sh --sim # 终端1（PC，x86_64）
 run_control_linglong.sh   # 终端2（PC 或 K3 板卡）
-run_hmi_linglong.sh --sim # 终端3，仅接受本机 TUI
+run_hmi_linglong.sh --sim # 终端3，操作服务和本机网页
 run_hmi_tui_linglong.sh   # 可选终端客户端，不是第四个常驻进程
+```
+
+仿真需要手机接入时，终端3 改用以下命令，把 `PC_LAN_IP` 换成手机可访问的电脑地址。
+一键脚本的 `--listen` 和 `--public-url` 只用于 `--real`：
+
+```bash
+run_hmi_linglong.sh --sim --listen 0.0.0.0 --public-url http://PC_LAN_IP:8765
 ```
 
 **sim2sim（双终端）**：
@@ -113,8 +119,8 @@ run_linglong.sh --real
 ```
 
 实机默认只启动三个核心进程；需要同一终端显示 TUI 时加 `--tui`，也可另开终端执行
-`run_hmi_tui_linglong.sh`。原来的 driver/control/HMI 三条独立脚本仍可使用；HMI 用
-`--real`，或不传模式时遵循 YAML 的 `driver.backend`。默认 YAML 是实机。
+`run_hmi_tui_linglong.sh`。也可以分别运行 driver、control、HMI 三个脚本，HMI 加 `--real`；
+不传模式时按 YAML 的 `driver.backend` 选择，默认是实机。
 启动时在当前终端完成 sudo 认证，仅 driver 提权；control、HMI 和 TUI 保持普通用户运行。
 
 每个新终端先执行 `source build/envsetup.sh`。首次实机调试前必须可靠吊装机器人并清空运动范围。
@@ -122,35 +128,35 @@ run_linglong.sh --real
 ZERO 显示已到位后才能进入 RL。反馈异常或控制超时时，应立即退回 DAMP 或 POWER_OFF。
 
 **实机手机/App/扫码网页**：使用机器人自带路由器的固定内网地址，手机先连接机器人
-Wi-Fi。不使用开发 PC/虚拟机地址，也不依赖展会网络给机器人分配的临时地址。
-服务默认仅本机监听；完成机器人内网配置后启动，例如：
+Wi-Fi。下文把这个地址写作 `ROBOT_LAN_IP`，不要使用开发 PC、虚拟机或临时分配的地址。
+服务默认仅本机监听；完成机器人内网配置后启动：
 
 ```bash
-run_linglong.sh --real --listen 0.0.0.0 --public-url http://192.168.1.247:8765
+run_linglong.sh --real --listen 0.0.0.0 --public-url http://ROBOT_LAN_IP:8765
 ```
 
 扫码首页默认语音；手动控制由页面下方管理员入口进入，登录后再申请控制权。
 TUI/MCP 使用本机私有连接文件，不需要网页管理员密码。
-展示部署时，将 `operator_service.bind_address` 和 `public_url` 配置一次；后续仍运行
-`run_hmi_linglong.sh`，不需要可见终端。`public_url` 应使用固定 IP 或可解析的固定主机名。
+长期使用时，把地址写入 YAML 的 `operator_service.bind_address` 和 `public_url`，之后启动不必再带参数。`public_url` 应使用固定 IP 或可解析的固定主机名。
 固定二维码包含连接凭据，扫码自动配对，不用手填凭据；地址和凭据不变时跨重启仍有效。
 服务会自动导出 `~/.local/state/humanoid-operator/linglong/access.svg`，可打印交给受信任
 操作者，也可从网页右上角下载。二维码用于访问语音及状态，不包含管理员权限。离线导出命令：
 
 ```bash
-run_hmi_linglong.sh --real --export-pairing --public-url http://192.168.1.247:8765
+run_hmi_linglong.sh --real --export-pairing --public-url http://ROBOT_LAN_IP:8765
 ```
 
-扫码本身不会上电；静态展示的自动准备由服务启动配置决定。仿真不提供网页或扫码接口。
+扫码本身不会上电；静态展示的自动准备由服务启动配置决定。
 语音服务为网页提供 HTTPS，HMI 的 HTTP/WS 只用于可信机器人内网，不应暴露公网。
 App 工程与接口说明位于 common 的 `clients/android/` 和 `src/operator_service/`。
 部署 APK 后，扫码打开的控制页同时提供“下载 Android App”；下载与控制共用 HMI 的
 8765 端口，不需要额外的下载进程。安装后在 App 扫描同一张二维码即可配对。
-旧 ROS 2 语音 HMI 尚未迁移，不能同时作为内部 HMI 写端启动。
+ROS 2 速度与语音动作节点通过 `operator_client` 接入，可与终端、网页和 App 同时连接，
+同一时间只有一个客户端持有控制权。
 
 网页语音的构建、证书、启动和开机自启见 [网页语音部署](docs/voice.md)。
 机型人设及动作白名单在 `config/linglong_voice.json.in`；启动入口为
-`run_linglong_voice.sh`，通用 MCP 程序由 common 构建，不再依赖独立 MCP 应用仓库。
+`run_linglong_voice.sh`，通用 MCP 程序由 common 构建。
 
 日常启动无需额外 export。仅测试自定义配置时可使用 `LINGLONG_CONFIG` / `OPERATOR_CONNECTION`。
 连接文件与凭据默认位于当前用户的 `~/.local/state/humanoid-operator/linglong/`，
@@ -170,11 +176,10 @@ sudo --user root systemctl start linglong@full.service
 不立即启动硬件。两种服务互斥，切换时先停止旧进程再配置 CAN、启动新进程。
 全身模式开机依次配置 can0–can5（1 Mbps、restart 10 ms、发送队列 100），再调用
 `run_linglong.sh --real --profile full`。
-只有 driver 和 CAN 配置使用 root；control/HMI 使用指定普通用户，沿用其原二维码、
-凭据和 SDK 日志目录。全身模式不会自动上电、申请控制权或进入 RL。
+只有 driver 和 CAN 配置使用 root；control/HMI 使用指定的普通用户，二维码、
+凭据和日志目录与手动启动时相同。全身模式不会自动上电、申请控制权或进入 RL。
 
-首次安装时可附带 `--listen 0.0.0.0 --public-url http://192.168.1.247:8765`，地址须替换为实际
-机器人 IP。两种服务保存相同的手机访问地址；后续切换无需重复填写。升级安装时省略网络参数
+首次安装时可附带 `--listen 0.0.0.0 --public-url http://ROBOT_LAN_IP:8765`。两种服务保存相同的手机访问地址；后续切换无需重复填写。升级安装时省略网络参数
 会继承已安装服务的设置；首次安装且不传网络参数时才使用 YAML 的 `operator_service` 配置。
 
 ```bash
@@ -190,7 +195,7 @@ TUI、网页或 App。需要手动调试三进程时先停止服务。任一核�
 不会自动重启硬件；排查后再手动启动服务。`start/stop` 只影响本次运行；
 `enable/disable` 决定下次开机模式，不要同时启用两种模式。安装不会配置 sudo 免密规则。
 
-从旧版 `linglong.service` 升级时，先在客户端退到掉电并确保机器人有可靠支撑，然后只执行一次：
+如果安装过名为 `linglong.service` 的旧服务，先在客户端退到掉电并确保机器人有可靠支撑，然后只执行一次：
 
 ```bash
 cd ~/spacemit_robot
@@ -198,8 +203,8 @@ sudo --user root systemctl stop linglong.service
 sudo --user root ./output/staging/bin/install_linglong_service.py --user bianbu
 ```
 
-安装器备份并移除旧服务，沿用原来的 static/full 模式及网络地址，启用对应的新服务但不启动。
-已有新服务时重新安装也须先停止运行中的实例；省略 `--profile` 会保留已启用的模式。
+安装器备份并移除旧服务，沿用其 static/full 模式及网络地址，启用对应的新服务但不启动。
+重新安装时也须先停止运行中的实例；省略 `--profile` 会保留已启用的模式。
 
 ## 详细使用
 
@@ -207,8 +212,9 @@ sudo --user root ./output/staging/bin/install_linglong_service.py --user bianbu
 
 `config/linglong_static.yaml` 用于底座可靠固定本体、双腿不供电且不安装 IMU 的展示。
 只控制双臂 14 个关节，不控制腿部或头部。动作复用 `linglong.yaml` 的
-`upper_body_actions` 目录和原 NPZ 文件，不加载 ONNX；不需要另外下载展示模型。
+`upper_body_actions` 目录，不加载 ONNX，动作文件由 `download_models_linglong.sh` 下载。
 双臂标定及限位见 `linglong_static_hardware.yaml`，动作增益采用 `stand_mjlab` 的双臂值。
+动作步骤、讲解词和全身模式的节目配置见[动作与讲解编排](docs/booths.md)。
 
 确认底座紧固、双腿断电、手臂和被动腿部周围没有人员或障碍物，客户端退到掉电状态。
 服务安装完成后，切换到静态展示并设为下次开机默认：
@@ -263,7 +269,7 @@ SONIC 使用同一个全身策略跟踪 `sonic_actions` 中选择的参考动作
 `config/linglong.yaml`。模型与参考动作单独分发，不包含在源码包中；部署时将资源
 放入 `policy/sonic/`，并确认文件路径与配置一致。
 
-人形 SDK 通用流程参考 SpacemiT 人形机器人 SDK 官方文档；仿真模型资源说明见 `resources/README.md`。
+仿真模型资源说明见 [resources/README.md](resources/README.md)。
 
 ## 常见问题
 
@@ -286,4 +292,4 @@ SONIC 使用同一个全身策略跟踪 `sonic_actions` 中选择的参考动作
 
 ## License
 
-本仓库源码文件头声明为 Apache-2.0，最终以本目录 `LICENSE` 文件为准。机器人模型资源的来源与修改说明见 `resources/README.md`。
+本仓库源码文件头声明为 Apache-2.0，最终以本目录 `LICENSE` 文件为准。夹爪模型的许可说明见 [resources/README.md](resources/README.md#夹爪资源许可与来源)。
