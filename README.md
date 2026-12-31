@@ -269,7 +269,7 @@ SONIC 使用同一个全身策略跟踪 `sonic_actions` 中选择的参考动作
 `encoder.onnx`、`decoder.onnx` 和参考动作目录放入 `policy/sonic/`，
 路径与 `config/linglong.yaml` 保持一致。
 
-仿真模型资源说明见 [resources/README.md](resources/README.md)。
+仿真模型资源和头部 RGB-D 双臂抓放的运行方法见 [resources/README.md](resources/README.md)。
 
 ## 常见问题
 
