@@ -20,12 +20,13 @@
     "normalized_position_open": 1
   },
   "proxy_assumptions": {
-    "model": "two slider coordinates synchronized by a joint equality, one average fixed-tendon position drive per hand; not a passive differential or recovered linkage",
+    "model": "two slider coordinates synchronized by a joint equality, one position drive on the positive finger per hand; not a passive differential or recovered linkage",
     "maximum_inner_opening_m": 0.12,
     "minimum_inner_opening_m": 0,
-    "tendon_coefficient_per_finger": 0.5,
     "actuator_force_limit_n": 30,
-    "maximum_generalized_drive_force_per_finger_n": 15,
+    "maximum_direct_drive_force_positive_finger_n": 30,
+    "maximum_direct_drive_force_negative_finger_n": 0,
+    "force_transmission": "the negative finger has no actuator; the joint equality transmits the force to it",
     "command_rate_limit_normalized_per_s": 1.4285714285714286,
     "tcp_z_m": 0.16,
     "friction_sliding": 1.0,

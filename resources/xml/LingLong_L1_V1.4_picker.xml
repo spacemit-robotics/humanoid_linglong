@@ -1,5 +1,5 @@
 <!-- Original 28-DoF robot preserved; adds cameras and two parallel-jaw proxy grippers.
-     Each gripper adds two slide joints and one tendon actuator. Not a calibrated real mechanism. -->
+     Each gripper adds two slide joints, coupled by an equality, and one joint actuator. Not a calibrated real mechanism. -->
 <mujoco model="LingLong_L1_V1.4 picker robot (parallel gripper proxy)">
   <compiler angle="radian" meshdir="../meshes/" />
   <option timestep="0.001" />
@@ -134,6 +134,7 @@
           <geom type="mesh" rgba="1 1 1 1" mesh="head_pitch_link" />
           <camera name="head_stereo_left" pos="0.10 0.03 0.17" xyaxes="0 -1 0 0.7173560909 0 0.6967067093" fovy="70" />
           <camera name="head_stereo_right" pos="0.10 -0.03 0.17" xyaxes="0 -1 0 0.7173560909 0 0.6967067093" fovy="70" />
+          <camera name="head_d457" pos="0.10 0 0.24585589" xyaxes="0 -1 0 0.5 0 0.866025403784" fovy="58" />
           <site name="head_stereo_center" pos="0.10 0 0.17" size="0.006" rgba="0.1 0.7 1 1" group="3" />
         </body>
       </body>
@@ -291,19 +292,9 @@
     <motor name="right_wrist_roll_joint" joint="right_wrist_roll_joint" forcerange="-7 7" />
     <motor name="right_wrist_pitch_joint" joint="right_wrist_pitch_joint" forcerange="-7 7" />
     <motor name="right_wrist_yaw_joint" joint="right_wrist_yaw_joint" forcerange="-7 7" />
-    <position name="left_gripper_actuator" tendon="left_gripper_average" kp="1200" kv="16" ctrlrange="-0.06 0" forcerange="-30 30" />
-    <position name="right_gripper_actuator" tendon="right_gripper_average" kp="1200" kv="16" ctrlrange="-0.06 0" forcerange="-30 30" />
+    <position name="left_gripper_actuator" joint="left_gripper_positive_joint" kp="1200" kv="16" ctrlrange="-0.06 0" forcerange="-30 30" />
+    <position name="right_gripper_actuator" joint="right_gripper_positive_joint" kp="1200" kv="16" ctrlrange="-0.06 0" forcerange="-30 30" />
   </actuator>
-  <tendon>
-    <fixed name="left_gripper_average">
-      <joint joint="left_gripper_positive_joint" coef="0.5" />
-      <joint joint="left_gripper_negative_joint" coef="0.5" />
-    </fixed>
-    <fixed name="right_gripper_average">
-      <joint joint="right_gripper_positive_joint" coef="0.5" />
-      <joint joint="right_gripper_negative_joint" coef="0.5" />
-    </fixed>
-  </tendon>
   <equality>
     <joint name="left_parallel_proxy_sync" joint1="left_gripper_positive_joint" joint2="left_gripper_negative_joint" polycoef="0 1 0 0 0" solref="0.01 1" solimp="0.95 0.99 0.001" />
     <joint name="right_parallel_proxy_sync" joint1="right_gripper_positive_joint" joint2="right_gripper_negative_joint" polycoef="0 1 0 0 0" solref="0.01 1" solimp="0.95 0.99 0.001" />
