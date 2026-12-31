@@ -113,8 +113,9 @@ simulation:
       placement_surface_z: 0.904
       object_height_m: 0.05
       payload_mass_kg: 0.08
-      # Three times the policy gains (damping times sqrt(3)), so that the grippers reach
-      # the planned position under load. SONIC itself swings the arms with such gains
+      # Three times the policy stiffness. The damping is sqrt(3) times that of the policy, and
+      # 2*sqrt(3) times for shoulder pitch and wrist pitch. The grippers then reach the planned
+      # position under load. SONIC itself swings the arms with such gains
       # when inference takes over 10 ms, so they only apply during the task.
       arm_kp: [450, 150, 150, 90, 30, 30, 30]
       arm_kd: [10.392304845413264, 2.598076211353316, 2.598076211353316, 8.660254037844386,
